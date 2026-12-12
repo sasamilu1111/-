@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>無限チャレンジゲーム - LT</title>
+<style>
+:root{
+  --bg:#080c18;--panel:#141e39;--line:#304263;
+  --blue:#38bdf8;--purple:#a78bfa;--green:#34d399;--red:#fb7185;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:#edf4ff;
+  font-family:system-ui,-apple-system,sans-serif;
+  background:linear-gradient(180deg,#111a30,#080c18);
+  transition:background .5s ease,color .5s ease;
+}
+body.lt-mode{
+  background:radial-gradient(ellipse at top,#59400d 0%,#211907 48%,#080c18 100%);
+}
+body.lt-mode .panel{
+  border-color:#a87920;
+  background:linear-gradient(145deg,#33270e,#171307);
+  box-shadow:0 10px 35px #d49a2530;
+}
+body.lt-mode .heading,
+body.lt-mode .streak-unit{color:#facc15}
+body.lt-mode .streak{text-shadow:0 0 34px #facc15aa;color:#fff4c2}
+body.lt-mode .arrival{
+  border-color:#d4a72c;
+  background:linear-gradient(135deg,#30240c,#171307);
+}
+body.lt-mode .arrival strong{color:#facc15}
+body.lt-mode .primary{
+  background:linear-gradient(100deg,#94620b,#facc15);
+  color:#211600;box-shadow:0 0 28px #eab30866;
+}
+body.lt-mode .tab.active{
+  background:linear-gradient(100deg,#94620b,#eab308);
+  border-color:#facc15;box-shadow:0 4px 20px #eab30855;
+}
+.blackout-overlay{
+  position:fixed;inset:0;background:#000;z-index:9999;
+  opacity:0;pointer-events:none;
+}
+.blackout-overlay.active{animation:blackoutFlash 1.15s ease-in-out}
+@keyframes blackoutFlash{
+  0%{opacity:0}
+  18%,68%{opacity:1}
+  100%{opacity:0}
+}
+body.lt-mode .game.fx-success .arrival{
+  animation:goldSuccess .75s ease;
+}
+@keyframes goldSuccess{
+  0%,100%{box-shadow:0 0 0 #facc1500}
+  45%{box-shadow:0 0 42px #facc15aa;border-color:#fde68a}
+}
+header{text-align:center;padding:25px 12px 14px}
+.logo{font-size:10px;letter-spacing:4px;color:var(--blue)}
+h1{
+  font-size:clamp(25px,6vw,38px);margin:8px 0;
+  background:linear-gradient(90deg,var(--blue),var(--purple));
+  color:transparent;background-clip:text;
+}
+.subtitle{font-size:11px;color:#91a2c4;letter-spacing:2px}
+.container{max-width:760px;margin:auto;padding:8px 14px 36px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
+.tab{
+  background:#172440;color:#aebdd8;border:1px solid var(--line);
+  border-radius:11px;padding:13px 8px;font-size:14px;font-weight:700;
+}
+.tab.active{
+  color:white;background:linear-gradient(100deg,#087caf,#6344b5);
+  border-color:#5d8fc4;box-shadow:0 4px 18px #168bd044;
+}
+.panel{
+  background:linear-gradient(145deg,#17213e,#10172b);
+  border:1px solid var(--line);border-radius:17px;
+  padding:clamp(15px,3vw,22px);margin-bottom:14px;
+  box-shadow:0 10px 30px #0003;
+}
+.heading{font-size:12px;color:var(--blue);letter-spacing:2px;font-weight:800;margin-bottom:16px}
+.screen[hidden]{display:none}
+.game{text-align:center;padding:18px 0 12px}
+.streak-label{font-size:12px;color:#aab9d5;letter-spacing:2px}
+.streak{
+  font-size:clamp(108px,27vw,190px);font-weight:950;line-height:1.02;
+  letter-spacing:-5px;color:white;text-shadow:0 0 30px #38bdf899;
+  margin:10px 0 12px;overflow-wrap:anywhere;
+}
+.streak-unit{font-size:clamp(30px,7vw,45px);letter-spacing:0;margin-left:8px;color:var(--blue)}
+.arrival{
+  background:#0a1329;border:1px solid #304263;border-radius:13px;
+  padding:15px;margin:8px 0 20px;
+}
+.arrival small{display:block;color:#9baccb;font-size:12px}
+.arrival strong{display:block;font-size:clamp(25px,6vw,34px);color:var(--green);margin-top:5px;font-variant-numeric:tabular-nums}
+.arrival .detail{font-size:11px;color:#91a2c4;margin-top:5px}
+.message{min-height:25px;margin:15px 0 5px;font-weight:700}
+button{cursor:pointer;transition:filter .15s,transform .1s}
+button:hover{filter:brightness(1.15)}
+button:active{transform:scale(.99)}
+.primary{
+  width:100%;padding:19px 12px;color:white;font-size:19px;font-weight:800;
+  border:0;border-radius:12px;
+  background:linear-gradient(100deg,#0284c7,#7c3aed);
+  box-shadow:0 0 22px #6366f144;
+}
+.secondary{
+  width:100%;padding:13px;color:white;font-weight:700;
+  background:#263655;border:1px solid #40547b;border-radius:10px;
+}
+.probability-control{background:#0a1329;border:1px solid var(--line);border-radius:13px;padding:17px}
+label{display:block;color:#aab9d5;font-size:13px;margin-bottom:8px}
+.rate-display{font-size:48px;line-height:1.15;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
+.rate-display span{font-size:22px;margin-left:3px}
+input[type=range]{width:100%;height:22px;margin:12px 0;accent-color:var(--green);cursor:pointer}
+.range-labels{display:flex;justify-content:space-between;color:#91a2c4;font-size:11px}
+.hint{font-size:11px;color:#91a2c4;margin:10px 0 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.stat{background:#0a1226;border:1px solid var(--line);border-radius:11px;padding:13px 8px;text-align:center}
+.stat small{font-size:11px;color:#91a2c4}
+.stat strong{display:block;font-size:24px;margin-top:6px;font-variant-numeric:tabular-nums}
+.green{color:var(--green)}.blue{color:var(--blue)}.purple{color:var(--purple)}
+.result{background:#0a1226;border-radius:11px;padding:13px;margin-top:12px;font-size:13px;line-height:2;color:#aab9d5}
+.history{max-height:300px;overflow:auto}
+.history-row{display:flex;justify-content:space-between;gap:10px;padding:11px 3px;border-bottom:1px solid #293552;font-size:12px}
+.failure{color:var(--red)}
+.empty{text-align:center;padding:22px;color:#91a2c4;font-size:12px}
+.section-gap{margin-top:18px}
+.footer{text-align:center;padding:18px;color:#657595;font-size:10px}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+
+/* 抽選演出 */
+.streak.pop{animation:streakPop .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes streakPop{
+  0%{transform:scale(1);text-shadow:0 0 18px #38bdf855}
+  45%{transform:scale(1.13);text-shadow:0 0 42px #34d399}
+  100%{transform:scale(1);text-shadow:0 0 30px #38bdf899}
+}
+.panel.shake{animation:panelShake .42s ease}
+@keyframes panelShake{
+  0%,100%{transform:translateX(0)}
+  20%,60%{transform:translateX(-7px)}
+  40%,80%{transform:translateX(7px)}
+}
+.game.fx-success .arrival{animation:successGlow .65s ease}
+@keyframes successGlow{
+  0%,100%{border-color:#304263;box-shadow:none}
+  45%{border-color:#34d399;box-shadow:0 0 28px #34d39955}
+}
+.game.fx-failure .arrival{animation:failureFlash .55s ease}
+@keyframes failureFlash{
+  0%,100%{border-color:#304263}
+  35%{border-color:#fb7185;box-shadow:0 0 25px #fb718555}
+}
+.fx-label{font-size:13px;font-weight:900;letter-spacing:2px;min-height:20px;color:var(--green)}
+.secret-panel{
+  margin-top:24px;border:1px dashed #6d5a91;
+  background:linear-gradient(145deg,#17142c,#10172b);
+}
+.secret-toggle{
+  display:block;width:auto;margin:18px auto 0;padding:3px 7px;
+  border:0;border-radius:5px;color:#34384a;background:transparent;
+  font-size:9px;letter-spacing:1px;opacity:.28;
+}
+.secret-toggle:hover{opacity:.65;background:#171b2a}
+.secret-content{margin-top:14px}
+.lt-preset{
+  width:100%;margin:8px 0;padding:10px;border-radius:9px;
+  color:#f8df9a;background:#211b12;border:1px solid #8b6a2b;
+}
+.secret-content{margin-top:14px}
+.lt-rule{
+  border:1px solid #8b6a2b;background:#241d12;border-radius:11px;
+  padding:13px;color:#f8df9a;font-size:12px;line-height:1.9;margin:12px 0;
+}
+.lt-active{
+  border-color:#eab308!important;
+  box-shadow:0 0 28px #eab30822!important;
+}
+.lt-active .heading{color:#facc15}
+.lt-tag{
+  display:inline-block;padding:4px 9px;border-radius:99px;
+  background:#493710;color:#fde68a;font-size:11px;font-weight:900;
+  margin-bottom:8px;letter-spacing:1px;
+}
+.lt-button{
+  background:linear-gradient(100deg,#a16207,#eab308)!important;
+  color:#211600!important;box-shadow:0 0 22px #eab30833!important;
+}
+
+</style>
+</head>
+<body>
+<div class="blackout-overlay" id="blackout" aria-hidden="true"></div>
+<header>
+  <div class="logo">PROBABILITY CHALLENGE</div>
+  <h1>無限チャレンジゲーム</h1>
+  <div class="subtitle">継続率に挑戦しよう</div>
+</header>
+
+<main class="container">
+  <nav class="tabs" aria-label="画面切り替え">
+    <button class="tab active" id="tabGame" type="button">抽選画面</button>
+    <button class="tab" id="tabSettings" type="button">設定・記録</button>
+  </nav>
+
+  <section class="screen" id="gameScreen">
+    <div class="panel">
+      <div class="heading">INFINITE CHALLENGE</div>
+      <div class="game">
+        <div class="fx-label" id="fxLabel"></div>
+        <div class="streak-label" id="streakLabel">現在の連チャン数</div>
+        <div class="streak"><span id="streak">0</span><span class="streak-unit">連</span></div>
+        <div class="arrival">
+          <small>現在の連チャン到達確率</small>
+          <strong id="arrivalProbability">100%</strong>
+          <div class="detail" id="arrivalDetail">継続率70%で0連に到達している確率</div>
+        </div>
+        <div class="message" id="message">抽選ボタンを押してチャレンジ開始！</div>
+      </div>
+      <button class="primary" id="draw" type="button">抽選する</button>
+    </div>
+  </section>
+
+  <section class="screen" id="settingsScreen" hidden>
+    <div class="panel">
+      <div class="heading">01 / 継続率設定</div>
+      <div class="probability-control">
+        <label for="rate">抽選継続率</label>
+        <div class="rate-display"><span id="rateText">70</span><span>%</span></div>
+        <input id="rate" type="range" min="1" max="100" value="70">
+        <div class="range-labels"><span>1%</span><span>100%</span></div>
+        <p class="hint">バーを左右に動かして継続率を変更できます。変更すると挑戦回数・記録・履歴がすべてリセットされます。</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="heading">02 / プレイ記録</div>
+      <div class="stats">
+        <div class="stat"><small>挑戦回数</small><strong id="attempts">0</strong></div>
+        <div class="stat"><small>失敗回数</small><strong class="green" id="failures">0</strong></div>
+        <div class="stat"><small>最高連チャン</small><strong class="blue" id="best">0</strong></div>
+        <div class="stat"><small>平均連チャン</small><strong class="purple" id="average">0</strong></div>
+      </div>
+      <div class="result" id="summary">まだ挑戦記録がありません。</div>
+      <button class="secondary" id="reset" type="button" style="margin-top:12px">全記録リセット</button>
+    </div>
+
+    <div class="panel">
+      <div class="heading">03 / チャレンジ履歴</div>
+      <div class="history" id="history"><div class="empty">まだチャレンジ記録がありません。</div></div>
+    </div>
+
+    <div class="panel secret-panel" id="secretPanel">
+      <button class="secret-toggle" id="secretToggle" type="button" aria-label="隠し設定">・</button>
+      <div class="secret-content" id="secretContent" hidden>
+        <div class="lt-tag">HIDDEN MODE UNLOCKED</div>
+        <h2 style="margin:4px 0 8px;color:#facc15;font-size:22px">LTチャレンジ</h2>
+        <p style="font-size:12px;color:#c9b98e;margin:0">一撃でラッキートリガーをつかみ取れ。</p>
+        <div class="lt-rule">
+          <b>LTチャレンジ設定</b><br>
+          2種類の確率から選択できます。
+          <select class="lt-preset" id="ltPreset">
+            <option value="A">タイプA：下位RUSH継続率70% → 連チャン中10%でLT ／ LT継続91%</option>
+            <option value="B">タイプB：下位RUSH継続率88% → 連チャン中4%でLT ／ LT継続97%</option>
+          </select>
+          <div id="ltRuleText">まず70%で下位RUSH。下位RUSH継続成功ごとに10%でLT突入抽選。LT突入後は91%で継続。</div>
+          <p style="margin:8px 0 0">継続抽選に失敗すると終了。次のチャレンジで再抽選！</p>
+        </div>
+        <button class="secondary lt-button" id="ltToggle" type="button">LTチャレンジを開始</button>
+        <p id="ltStatus" style="font-size:11px;color:#c9b98e;margin:10px 0 0">現在：通常チャレンジ</p>
+      </div>
+    </div>
+
+  </section>
+  <div class="footer">INFINITE CHALLENGE © 2026</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let rate = 70;
+let streak = 0, best = 0, attempts = 0, failures = 0, totalStreak = 0;
+let ended = false, history = [];
+let ltMode = false, ltPhase = 'entry';
+let lowerRushCount = 0, ltCount = 0, ltTransition = false;
+const ltPresets = {
+  A: { pre: 0.70, entry: 0.10, cont: 0.91 },
+  B: { pre: 0.88, entry: 0.04, cont: 0.97 }
+};
+let ltPreset = 'A';
+let secretClicks = 0;
+
+function formatProbability(value) {
+  if (value >= 1) return '100%';
+  if (value === 0) return '0%';
+  const percent = value * 100;
+  if (percent >= 0.0001) {
+    return percent.toLocaleString('ja-JP', {maximumFractionDigits: 6}) + '%';
+  }
+  return percent.toExponential(3) + '%';
+}
+
+function currentArrivalProbability() {
+  // 「継続率を streak 回連続で成功する確率」= (継続率 / 100)^streak
+  return Math.pow(rate / 100, streak);
+}
+
+function showScreen(screen) {
+  const game = screen === 'game';
+  $('gameScreen').hidden = !game;
+  $('settingsScreen').hidden = game;
+  $('tabGame').classList.toggle('active', game);
+  $('tabSettings').classList.toggle('active', !game);
+}
+
+function playEffect(type, label) {
+  const game = document.querySelector('#gameScreen .game');
+  const panel = document.querySelector('#gameScreen .panel');
+  const counter = $('streak');
+  game.classList.remove('fx-success', 'fx-failure');
+  panel.classList.remove('shake');
+  counter.classList.remove('pop');
+  void game.offsetWidth;
+  if (type === 'success') {
+    game.classList.add('fx-success');
+    counter.classList.add('pop');
+    $('fxLabel').textContent = label || 'CONTINUE!';
+    $('fxLabel').style.color = 'var(--green)';
+  } else if (type === 'failure') {
+    game.classList.add('fx-failure');
+    panel.classList.add('shake');
+    $('fxLabel').textContent = label || 'CHALLENGE END';
+    $('fxLabel').style.color = 'var(--red)';
+  } else {
+    $('fxLabel').textContent = label || '';
+    $('fxLabel').style.color = 'var(--green)';
+  }
+}
+
+function resetPlayDataForRateChange() {
+  streak = 0;
+  best = 0;
+  attempts = 0;
+  failures = 0;
+  totalStreak = 0;
+  history = [];
+  ended = false;
+  if (ltMode) ltPhase = 'entry';
+  $('message').textContent = '継続率を変更したため、プレイデータをリセットしました。';
+  $('message').style.color = 'var(--blue)';
+  playEffect('neutral', 'DATA RESET');
+}
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('simple-challenge-v3'));
+    if (d) {
+      rate = Math.max(1, Math.min(100, Number(d.rate ?? 70)));
+      best = Number(d.best ?? 0);
+      attempts = Number(d.attempts ?? 0);
+      failures = Number(d.failures ?? 0);
+      totalStreak = Number(d.totalStreak ?? 0);
+      history = Array.isArray(d.history) ? d.history : [];
+    }
+  } catch (e) {}
+  $('rate').value = rate;
+  update();
+}
+
+function save() {
+  try {
+    localStorage.setItem('simple-challenge-v3', JSON.stringify({
+      rate, best, attempts, failures, totalStreak, history
+    }));
+  } catch (e) {}
+}
+
+function update() {
+  $('rateText').textContent = rate;
+  $('streak').textContent = streak.toLocaleString('ja-JP');
+  if (ltMode) {
+    const cfg = ltPresets[ltPreset];
+    const ltChance = ltPhase === 'entry'
+      ? Math.pow(cfg.pre, lowerRushCount) * cfg.entry
+      : Math.pow(cfg.pre, lowerRushCount) * cfg.entry *
+        Math.pow(cfg.cont, Math.max(0, ltCount - 1));
+    $('arrivalProbability').textContent = formatProbability(ltChance);
+    $('arrivalDetail').textContent = ltPhase === 'entry'
+      ? '下位RUSH継続率' + Math.round(cfg.pre * 100) + '%・LT突入率' + Math.round(cfg.entry * 100) + '% ／ 現在の下位RUSH' + lowerRushCount + '回を反映'
+      : '下位RUSH' + lowerRushCount + '回を経て、LT' + ltCount + '回まで到達する確率';
+    $('streakLabel').textContent = ltPhase === 'entry' ? '下位RUSH回数' : 'LT連チャン数';
+    $('draw').textContent = ended ? '次のLTチャレンジ' : (ltPhase === 'entry' ? '下位RUSH抽選' : 'LT継続抽選');
+    $('secretPanel').classList.add('lt-active');
+    $('ltStatus').textContent = '現在：LTチャレンジ中';
+    $('ltToggle').textContent = '通常チャレンジに戻る';
+  } else {
+    $('arrivalProbability').textContent = formatProbability(currentArrivalProbability());
+    $('arrivalDetail').textContent =
+      '継続率' + rate + '%で' + streak.toLocaleString('ja-JP') + '連に到達する確率';
+    $('streakLabel').textContent = '現在の連チャン数';
+    $('draw').textContent = ended ? '次のチャレンジ' : '抽選する';
+    $('secretPanel').classList.remove('lt-active');
+    if ($('ltStatus')) $('ltStatus').textContent = '現在：通常チャレンジ';
+    if ($('ltToggle')) $('ltToggle').textContent = 'LTチャレンジを開始';
+  }
+
+  $('attempts').textContent = attempts.toLocaleString('ja-JP');
+  $('failures').textContent = failures.toLocaleString('ja-JP');
+  $('best').textContent = best.toLocaleString('ja-JP');
+  $('average').textContent = attempts ? (totalStreak / attempts).toFixed(2) : '0';
+
+  $('summary').innerHTML = ltMode
+    ? '累計チャレンジ：<b>' + attempts.toLocaleString('ja-JP') + '回</b><br>' +
+      '失敗回数：<b>' + failures.toLocaleString('ja-JP') + '回</b><br>' +
+      '今回の下位RUSH：<b>' + lowerRushCount + '回</b><br>' +
+      '今回のLT：<b>' + ltCount + '回</b>'
+    : '累計チャレンジ：<b>' + attempts.toLocaleString('ja-JP') + '回</b><br>' +
+      '失敗回数：<b>' + failures.toLocaleString('ja-JP') + '回</b><br>' +
+      '平均連チャン：<b>' + (attempts ? (totalStreak / attempts).toFixed(2) : '0') + '連</b>';
+
+  $('history').innerHTML = history.length
+    ? history.map(h =>
+        '<div class="history-row"><span>' + escapeHtml(h.date) +
+        '</span><b class="failure">' + escapeHtml(h.text) + '</b></div>'
+      ).join('')
+    : '<div class="empty">まだチャレンジ記録がありません。</div>';
+  save();
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+function finishChallenge() {
+  attempts++;
+  failures++;
+  totalStreak += streak;
+  history.unshift({
+    date: new Date().toLocaleString('ja-JP'),
+    text: ltMode
+      ? '下位RUSH' + lowerRushCount + '回・LT' + ltCount + '回で終了'
+      : streak.toLocaleString('ja-JP') + '連で終了'
+  });
+  history = history.slice(0, 200);
+  ended = true;
+  $('message').textContent = ltMode
+    ? 'LT終了！次のLTチャレンジで再挑戦！'
+    : 'チャレンジ失敗！次のチャレンジへ進もう';
+  $('message').style.color = 'var(--red)';
+  playEffect('failure', ltMode ? 'LUCKY TRIGGER END' : 'CHALLENGE END');
+  update();
+}
+
+function nextChallenge() {
+  streak = 0;
+  ended = false;
+  lowerRushCount = 0;
+  ltCount = 0;
+  ltTransition = false;
+  if (ltMode) ltPhase = 'entry';
+  $('message').textContent = ltMode
+    ? '下位RUSHスタート！継続中にLTを狙え！'
+    : '新しいチャレンジ開始！何連できるか挑戦しよう';
+  $('message').style.color = 'var(--blue)';
+  playEffect('neutral', ltMode ? 'LT CHALLENGE' : '');
+  update();
+}
+
+function triggerLtEntry(cfg) {
+  ltTransition = true;
+  $('draw').disabled = true;
+  $('blackout').classList.remove('active');
+  void $('blackout').offsetWidth;
+  $('blackout').classList.add('active');
+  $('message').textContent = '……';
+  $('message').style.color = '#facc15';
+  playEffect('neutral', 'BLACKOUT');
+  document.body.classList.add('lt-mode');
+  window.setTimeout(() => {
+    ltPhase = 'continue';
+    ltCount = 1;
+    streak = 1;
+    best = Math.max(best, streak);
+    $('message').textContent = 'GOLD RUSH！！ LUCKY TRIGGER突入！！継続率' + Math.round(cfg.cont * 100) + '%！';
+    $('message').style.color = '#facc15';
+    playEffect('success', 'LUCKY TRIGGER!');
+    ltTransition = false;
+    $('draw').disabled = false;
+    update();
+  }, 1150);
+}
+
+function draw() {
+  if (ltTransition) return;
+  if (ended) {
+    nextChallenge();
+    return;
+  }
+
+  if (ltMode) {
+    const cfg = ltPresets[ltPreset];
+    if (ltPhase === 'entry') {
+      // 下位RUSH継続判定。継続成功時にLT突入抽選を行う。
+      if (Math.random() < cfg.pre) {
+        streak++;
+        lowerRushCount++;
+        best = Math.max(best, streak);
+        if (Math.random() < cfg.entry) {
+          update();
+          triggerLtEntry(cfg);
+        } else {
+          $('message').textContent = '下位RUSH継続！次の回もLTを狙おう！';
+          $('message').style.color = 'var(--green)';
+          playEffect('success', 'LOWER RUSH!');
+          update();
+        }
+      } else {
+        finishChallenge();
+      }
+      return;
+    }
+
+    if (Math.random() < cfg.cont) {
+      streak++;
+      ltCount++;
+      best = Math.max(best, streak);
+      $('message').textContent = 'LT継続！！まだまだ続く！';
+      $('message').style.color = 'var(--green)';
+      playEffect('success', 'LT CONTINUE!');
+      update();
+    } else {
+      finishChallenge();
+    }
+    return;
+  }
+
+  if (Math.random() < rate / 100) {
+    streak++;
+    best = Math.max(best, streak);
+    $('message').textContent = '継続成功！まだまだ続けよう！';
+    $('message').style.color = 'var(--green)';
+    playEffect('success', 'CONTINUE!');
+    update();
+  } else {
+    finishChallenge();
+  }
+}
+
+$('draw').addEventListener('click', draw);
+$('rate').addEventListener('input', e => {
+  const nextRate = Number(e.target.value);
+  if (nextRate !== rate) {
+    rate = nextRate;
+    resetPlayDataForRateChange();
+    update();
+  }
+});
+$('secretToggle').addEventListener('click', () => {
+  secretClicks++;
+  if (secretClicks >= 5) {
+    $('secretContent').hidden = !$('secretContent').hidden;
+    secretClicks = 0;
+    $('secretToggle').textContent = $('secretContent').hidden ? '・' : '•••';
+  }
+});
+
+$('ltPreset').addEventListener('change', () => {
+  ltPreset = $('ltPreset').value;
+  const cfg = ltPresets[ltPreset];
+  $('ltRuleText').textContent =
+    'まず' + Math.round(cfg.pre * 100) + '%で下位RUSH。下位RUSH成功のたびに' +
+    Math.round(cfg.entry * 100) + '%でLT突入抽選。LT突入後は' +
+    Math.round(cfg.cont * 100) + '%で継続。';
+  if (ltMode) {
+    streak = 0;
+    lowerRushCount = 0;
+    ltCount = 0;
+    ended = false;
+    ltPhase = 'entry';
+    $('message').textContent = 'LT確率をタイプ' + ltPreset + 'に変更しました。';
+    update();
+  }
+});
+
+$('ltToggle').addEventListener('click', () => {
+  ltMode = !ltMode;
+  document.body.classList.toggle('lt-mode', ltMode);
+  streak = 0;
+  lowerRushCount = 0;
+  ltCount = 0;
+  ltTransition = false;
+  ended = false;
+  ltPhase = 'entry';
+  document.body.classList.toggle('lt-mode', ltMode);
+  showScreen('game');
+  $('message').textContent = ltMode
+    ? '下位RUSHを伸ばしてLT突入を目指せ！'
+    : '通常チャレンジに戻りました。';
+  $('message').style.color = ltMode ? '#facc15' : 'var(--blue)';
+  playEffect('neutral', ltMode ? 'SECRET MODE UNLOCKED' : 'NORMAL MODE');
+  update();
+});
+
+$('ltPreset').value = ltPreset;
+$('tabGame').addEventListener('click', () => showScreen('game'));
+$('tabSettings').addEventListener('click', () => showScreen('settings'));
+$('reset').addEventListener('click', () => {
+  if (!confirm('すべての記録を削除しますか？')) return;
+  rate = 70;
+  streak = 0;
+  best = 0;
+  attempts = 0;
+  failures = 0;
+  totalStreak = 0;
+  history = [];
+  lowerRushCount = 0;
+  ltCount = 0;
+  ltTransition = false;
+  ended = false;
+  ltPhase = 'entry';
+  document.body.classList.remove('lt-mode');
+  $('rate').value = 70;
+  $('message').textContent = '抽選ボタンを押してチャレンジ開始！';
+  $('message').style.color = 'var(--blue)';
+  update();
+});
+load();
+showScreen('game');
+</script>
+</body>
+</html>
